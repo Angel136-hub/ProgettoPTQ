@@ -16,6 +16,7 @@ Quanto spazio si risparmia ai vari livelli?
 - **Senza calibration dataset** (`none`): stessi livelli, ma `llama-quantize` lanciato senza `--imatrix`,
   usato come ulteriore termine di confronto
 - **Benchmark**: HumanEval (164 problemi, pass@1, decoding greedy, un campione per problema)
+- **Analisi statistica**: Wilcoxon signed-rank (correzione di Holm) e paired Cliff's delta
 - **Hardware**: MacBook Air M2, 8GB RAM
 
 In totale 17 modelli: 1 baseline fp16 + 12 con calibration (3 dataset × 4 livelli) + 4 senza calibration.
@@ -29,7 +30,8 @@ notebooks/
 ├── 03_run_generation.ipynb             # generazione dei completamenti su HumanEval (17 modelli)
 ├── 04_evaluate.ipynb                   # calcolo del pass@1
 ├── 05_analyze_results.ipynb            # grafici e tabelle riassuntive
-└── 06_conclusions.ipynb                # discussione, conclusioni e relazione finale
+├── 06_statistical_tests.ipynb          # Wilcoxon signed-rank e paired Cliff's delta
+└── 07_conclusions.ipynb                # discussione, conclusioni e relazione finale
 
 calibration_data/    # i 3 file di calibrazione (random.txt, mixed.txt, code.txt)
 results/             # risultati (CSV, generazioni, grafici, model_sizes.csv con le dimensioni dei modelli)
@@ -51,14 +53,22 @@ Baseline fp16: pass@1 = **0.3902** (64 problemi su 164)
 
 Sintesi:
 
-- **Accuratezza contro bit**: la perdita è trascurabile a 8 bit (-3.1%), moderata a 4 e 3 bit con calibrazione
-  (dal -6% al -19%) e drastica a 2 bit (circa -46% con calibrazione, -72% senza).
-- **Calibration dataset**: tra `random`, `mixed` e `code` le differenze sono di al massimo 4 problemi su 164,
-  quindi *quale* dataset si usa conta poco. Rispetto a `none`, invece, *avere* una calibrazione conta molto a
-  3 e 2 bit (+10/+12 problemi a Q3_K_M, +16/+17 a Q2_K), non cambia nulla a 8 bit, e a 4 bit `none` è
-  leggermente migliore (3-7 problemi, al limite del rumore).
+- **Accuratezza contro bit**: la perdita osservata è piccola a 8 bit (-3.1%), moderata a 4 e 3 bit con
+  calibrazione (dal -6% al -19%) e drastica a 2 bit (circa -46% con calibrazione, -72% senza).
+- **Calibration dataset**: tra `random`, `mixed` e `code` nessuna differenza significativa (al massimo 4
+  problemi su 164). Rispetto a `none`, la calibrazione dà un vantaggio significativo a Q2_K (+16/+17 problemi);
+  a Q3_K_M il vantaggio (+10/+12) non è significativo dopo la correzione di Holm; a Q4_K_M nessuna differenza
+  significativa; a Q8_0 i completamenti sono identici.
+- **Test statistici**: rispetto alla baseline sono significative solo le perdite dei quattro modelli Q2_K e di
+  `none-Q3_K_M`. Dettagli in `results/statistical_tests.csv`.
 - **Spazio contro accuratezza**: il punto più conveniente è Q4_K_M (-68% di spazio, robusto anche senza
-  calibrazione); Q3_K_M è valido solo con una imatrix; Q2_K è da evitare su un modello così piccolo.
+  calibrazione); a Q3_K_M è preferibile usare una imatrix; Q2_K è da evitare su un modello così piccolo.
+
+### Effect size (paired Cliff's delta)
+
+![Paired Cliff's delta](results/figures/cliffs_delta.png)
+
+Le barre scure indicano differenze significative dopo la correzione di Holm.
 
 ### Dimensione dei modelli
 
@@ -73,15 +83,14 @@ La dimensione dipende solo dal livello di quantizzazione, non dalla calibration 
 | Q3_K_M | 786 | 0.77 | -73.4% |
 | Q2_K | 645 | 0.63 | -78.1% |
 
-Analisi completa, grafici e conclusioni nel notebook `06_conclusions.ipynb`.
+Analisi completa, grafici e conclusioni nel notebook `07_conclusions.ipynb`.
 
-> Con 164 problemi e un solo campione per problema, 1 problema vale circa 0.61 punti percentuali:
-> differenze di 1-3 problemi vanno trattate come rumore.
+> Con 164 problemi e un solo campione per problema, 1 problema vale circa 0.61 punti percentuali.
+> Un risultato non significativo non dimostra che due modelli siano equivalenti.
 
 ## Come riprodurre
 
-1. Attivare l'ambiente virtuale ed eseguire i notebook nell'ordine `01` → `06`
+1. Attivare l'ambiente virtuale ed eseguire i notebook nell'ordine `01` → `07`
 2. Il notebook `02` richiede `llama.cpp` compilato con supporto Metal; genera le imatrix e i 12 modelli con
    calibration, poi (sezione 3b) i 4 modelli `none` quantizzati senza `--imatrix`, e crea `results/model_sizes.csv`
-3. Il notebook `03` richiede `llama-cpp-python`
-4. Il notebook `04` richiede la libreria `human-eval`
+3. Il notebook
