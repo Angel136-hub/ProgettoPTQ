@@ -16,7 +16,7 @@ Quanto spazio si risparmia ai vari livelli?
 - **Senza calibration dataset** (`none`): stessi livelli, ma `llama-quantize` lanciato senza `--imatrix`,
   usato come ulteriore termine di confronto
 - **Benchmark**: HumanEval (164 problemi, pass@1, decoding greedy, un campione per problema)
-- **Analisi statistica**: Wilcoxon signed-rank (correzione di Holm) e paired Cliff's delta
+- **Analisi statistica**: test di McNemar (correzione di Holm) e paired odds ratio
 - **Hardware**: MacBook Air M2, 8GB RAM
 
 In totale 17 modelli: 1 baseline fp16 + 12 con calibration (3 dataset × 4 livelli) + 4 senza calibration.
@@ -30,7 +30,7 @@ notebooks/
 ├── 03_run_generation.ipynb             # generazione dei completamenti su HumanEval (17 modelli)
 ├── 04_evaluate.ipynb                   # calcolo del pass@1
 ├── 05_analyze_results.ipynb            # grafici e tabelle riassuntive
-├── 06_statistical_tests.ipynb          # Wilcoxon signed-rank e paired Cliff's delta
+├── 06_statistical_tests.ipynb          # McNemar e paired odds ratio
 └── 07_conclusions.ipynb                # discussione, conclusioni e relazione finale
 
 calibration_data/    # i 3 file di calibrazione (random.txt, mixed.txt, code.txt)
@@ -64,11 +64,11 @@ Sintesi:
 - **Spazio contro accuratezza**: il punto più conveniente è Q4_K_M (-68% di spazio, robusto anche senza
   calibrazione); a Q3_K_M è preferibile usare una imatrix; Q2_K è da evitare su un modello così piccolo.
 
-### Effect size (paired Cliff's delta)
+### Effect size (paired odds ratio)
 
-![Paired Cliff's delta](results/figures/cliffs_delta.png)
+![Paired odds ratio](results/figures/odds_ratio.png)
 
-Le barre scure indicano differenze significative dopo la correzione di Holm.
+I punti scuri indicano differenze significative dopo la correzione di Holm.
 
 ### Dimensione dei modelli
 
@@ -93,4 +93,6 @@ Analisi completa, grafici e conclusioni nel notebook `07_conclusions.ipynb`.
 1. Attivare l'ambiente virtuale ed eseguire i notebook nell'ordine `01` → `07`
 2. Il notebook `02` richiede `llama.cpp` compilato con supporto Metal; genera le imatrix e i 12 modelli con
    calibration, poi (sezione 3b) i 4 modelli `none` quantizzati senza `--imatrix`, e crea `results/model_sizes.csv`
-3. Il notebook
+3. Il notebook `03` richiede `llama-cpp-python`
+4. Il notebook `04` richiede la libreria `human-eval`
+5. Il notebook `06` richiede `scipy` e `statsmodels`
